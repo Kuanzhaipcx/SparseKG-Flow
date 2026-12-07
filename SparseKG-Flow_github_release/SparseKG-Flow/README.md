@@ -1,6 +1,6 @@
-# CPD: Causal-Physio-Diffusion
+# SparseKG-Flow: A Virtual Cell Generative Architecture Unifying Structural Causal Models and Knowledge Graph Priors for Single-Cell Drug Perturbation Prediction (此存储库所用模型名为初版模型名CPD)
 
-CPD is a perturbation-response model for chemical perturbations. It combines:
+SparseKG-Flow is a perturbation-response model for chemical perturbations. It combines:
 
 1. **Sparse causal encoder** (`encoder.py`, `gate_module.py`)  
    Encodes control expression into `z_content` and maps the drug feature into a
