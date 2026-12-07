@@ -1,0 +1,74 @@
+--- a/cell_load/data_modules/perturbation_dataloader.py
++++ b/cell_load/data_modules/perturbation_dataloader.py
+@@ -51,6 +51,7 @@
+         cell_sentence_len: int = 512,
+         cache_perturbation_control_pairs: bool = False,
+         drop_last: bool = False,
++        knowledge_graph_dir: str = "./knowledge_graph",
+         **kwargs,  # missing perturbation_features_file  and store_raw_basal for backwards compatibility
+     ):
+         """
+@@ -106,6 +107,8 @@
+         # Optional behaviors
+         self.map_controls = kwargs.get("map_controls", True)
+         self.perturbation_features_file = kwargs.get("perturbation_features_file")
++        self.knowledge_graph_dir = knowledge_graph_dir
++        self.kg_drug_names = self._load_kg_drug_names()
+         self.int_counts = kwargs.get("int_counts", False)
+         self.normalize_counts = kwargs.get("normalize_counts", False)
+         self.store_raw_basal = kwargs.get("store_raw_basal", False)
+@@ -369,7 +372,7 @@
+     ):
+         """Create a DataLoader with appropriate configuration."""
+         use_int_counts = "int_counts" in self.__dict__ and self.int_counts
+-        collate_fn = partial(PerturbationDataset.collate_fn, int_counts=use_int_counts)
++        collate_fn = partial(self._cpd_collate_fn, int_counts=use_int_counts)
+ 
+         ds = MetadataConcatDataset(datasets)
+         use_batch = self.basal_mapping_strategy == "batch"
+@@ -394,6 +397,45 @@
+             prefetch_factor=4 if not test and self.num_workers > 0 else None,
+         )
+ 
++    def _load_kg_drug_names(self) -> Dict[str, str]:
++        """从知识图谱加载 drug name -> drug_id 映射。"""
++        import json
++
++        nodes_file = Path(self.knowledge_graph_dir) / "nodes.json"
++        with open(nodes_file, "r") as f:
++            nodes = json.load(f)
++
++        name_to_id = {}
++        for drug_id, drug_info in nodes["drug"].items():
++            name = drug_info.get("name", "")
++            if name:
++                name_to_id[name.lower()] = drug_id
++        return name_to_id
++
++    @staticmethod
++    def _normalize_pert_name(pert_name: str) -> str:
++        """从扰动字符串中提取核心药物名，例如 '[("Bortezomib", 0.5, "uM")]' -> 'Bortezomib'。"""
++        parts = pert_name.split(",")
++        core_name = parts[0].strip()
++        for suffix in [" um", " uM", " nM", " mg/ml"]:
++            core_name = core_name.replace(suffix, "")
++        return core_name
++
++    def _match_drug_id(self, pert_name: str) -> str:
++        """将扰动字符串映射到知识图谱中的 DRUG_X；找不到时原样返回。"""
++        core_name = self._normalize_pert_name(pert_name)
++        return self.kg_drug_names.get(core_name.lower(), pert_name)
++
++    def _cpd_collate_fn(self, batch, int_counts):
++        """在原 collate_fn 基础上额外提供 CPD 所需的 drug_ids 字段。"""
++        original_batch = PerturbationDataset.collate_fn(batch, int_counts=int_counts)
++        drug_ids = []
++        for item in batch:
++            pert_name = item.get("pert_name", self.control_pert)
++            drug_ids.append(self._match_drug_id(pert_name))
++        original_batch["drug_ids"] = drug_ids
++        return original_batch
++
+     def _setup_global_maps(self):
+         """
+         Set up global one-hot maps for perturbations and batches.

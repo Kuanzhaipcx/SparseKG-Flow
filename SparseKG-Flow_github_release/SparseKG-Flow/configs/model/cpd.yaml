@@ -1,0 +1,33 @@
+# Model config for CPD.
+# Copy this file to state_sets_reproduce/configs/model/cpd.yaml.
+#
+# Paths use ${oc.env:CPD_ROOT}. Before training, export CPD_ROOT to the
+# directory that contains knowledge_graph/ and kg_features/, for example:
+#   export CPD_ROOT=/abs/path/to/state_sets_reproduce/models/CPD
+name: CPD
+checkpoint: null
+device: cuda:0
+
+kwargs:
+  x_dimension: 5000          # must match the number of HVG genes in your data
+  latent_dimension: 256
+  gene_embed_dim: 512
+  drug_dimension: 768        # MolFormer
+  target_dimension: 1280     # ESM-2
+  pathway_dimension: 384     # all-MiniLM-L6-v2
+  n_transformer_layers: 6
+  n_attention_heads: 8
+  sparse_top_k: 10
+  num_diffusion_steps: 1000  # kept for compatibility; rectified flow uses few sampling steps
+  unet_channels: 128         # kept for compatibility
+  beta_schedule: cosine      # kept for compatibility
+
+  # Knowledge graph and precomputed node features
+  knowledge_graph_dir: ${oc.env:CPD_ROOT}/knowledge_graph
+  protein_feature_cache: ${oc.env:CPD_ROOT}/kg_features/target_features_esm2.pt
+  pathway_feature_cache: ${oc.env:CPD_ROOT}/kg_features/pathway_features_text.pt
+
+  # Optimisation
+  lr: 1.0e-4
+  weight_decay: 1.0e-5
+  beta_sparsity: 0.001
