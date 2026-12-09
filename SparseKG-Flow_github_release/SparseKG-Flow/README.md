@@ -69,13 +69,7 @@ CPD/
 │   ├── train_cpd_example.sh
 │   └── predict_cpd_example.sh
 └── requirements.txt
-```
 
-Not included on purpose: ablation variants (`ablation.py`, source-ablated
-graphs, ablation summaries), external-validation scripts, checkpoints,
-`wandb/` runs, and generated figures.
-
----
 
 ## 2. Dependencies and State setup
 
